@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { latestNews } from "@/lib/public-data";
+import { getSchoolInfo, latestNews } from "@/lib/public-data";
 import { formatDate } from "@/lib/format";
-import { SCHOOL } from "@/lib/school";
 
 const CARDS = [
   { href: "/news", title: "Новости", text: "Что происходит в школе" },
@@ -11,13 +10,13 @@ const CARDS = [
 ];
 
 export default async function HomePage() {
-  const news = await latestNews(3);
+  const [news, school] = await Promise.all([latestNews(3), getSchoolInfo()]);
   return (
     <>
       <section className="bg-gradient-to-br from-blue-900 to-blue-600 px-4 py-12 text-white">
         <div className="mx-auto max-w-5xl">
-          <h1 className="text-3xl font-bold md:text-4xl">{SCHOOL.name}</h1>
-          <p className="mt-3 max-w-2xl text-lg opacity-90">{SCHOOL.description}</p>
+          <h1 className="text-3xl font-bold md:text-4xl">{school.name}</h1>
+          <p className="mt-3 max-w-2xl text-lg opacity-90">{school.description}</p>
         </div>
       </section>
 

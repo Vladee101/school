@@ -1,4 +1,30 @@
 import { prisma } from "@/lib/db";
+import { SCHOOL } from "@/lib/school";
+
+export type SchoolInfoData = {
+  name: string;
+  shortName: string;
+  address: string;
+  phone: string;
+  email: string;
+  hours: string;
+  description: string;
+  director: string | null;
+};
+
+/** Данные школы из БД (заполняет администратор); до заполнения — значения по умолчанию из lib/school. */
+export async function getSchoolInfo(): Promise<SchoolInfoData> {
+  try {
+    const row = await prisma.schoolInfo.findUnique({ where: { id: 1 } });
+    if (row) {
+      const { name, shortName, address, phone, email, hours, description, director } = row;
+      return { name, shortName, address, phone, email, hours, description, director };
+    }
+  } catch {
+    // БД недоступна — публичные страницы всё равно должны открыться.
+  }
+  return { ...SCHOOL, director: null };
+}
 
 export const NEWS_PAGE_SIZE = 10;
 

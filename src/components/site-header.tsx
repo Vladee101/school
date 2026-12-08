@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/dal";
 import { ROLE_HOME } from "@/lib/roles";
-import { SCHOOL } from "@/lib/school";
+import { getSchoolInfo } from "@/lib/public-data";
 
 const LINKS = [
   { href: "/news", label: "Новости" },
@@ -13,7 +13,7 @@ const LINKS = [
 const linkClass = "block rounded-md px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50";
 
 export async function SiteHeader() {
-  const user = await getCurrentUser();
+  const [user, school] = await Promise.all([getCurrentUser(), getSchoolInfo()]);
   const account = user
     ? { href: ROLE_HOME[user.role], label: "Личный кабинет" }
     : { href: "/login", label: "Войти" };
@@ -22,7 +22,7 @@ export async function SiteHeader() {
     <header className="sticky top-0 z-20 border-b border-gray-200 bg-white">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="font-bold text-blue-900">
-          {SCHOOL.shortName}
+          {school.shortName}
         </Link>
 
         {/* Без JS: мобильное меню на <details> */}

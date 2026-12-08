@@ -7,13 +7,15 @@ export const metadata = { title: "Администрирование" };
 
 export default async function AdminHome() {
   await requireAdmin();
-  const [students, teachers, classes, news, docs, results] = await Promise.all([
+  const [students, teachers, classes, news, docs, results, requests, grades] = await Promise.all([
     prisma.user.count({ where: { role: "student" } }),
     prisma.user.count({ where: { role: "teacher" } }),
     prisma.schoolClass.count(),
     prisma.news.count(),
     prisma.document.count(),
     prisma.testResult.count(),
+    prisma.documentRequest.count({ where: { status: { in: ["new", "in_progress"] } } }),
+    prisma.grade.count(),
   ]);
   const stats = [
     ["Ученики", students, "/admin/users?role=student"],
@@ -22,6 +24,8 @@ export default async function AdminHome() {
     ["Новости", news, "/admin/news"],
     ["Документы", docs, "/admin/documents"],
     ["Результаты тестов", results, null],
+    ["Открытые обращения", requests, "/admin/requests"],
+    ["Оценки в дневнике", grades, null],
   ] as const;
 
   return (

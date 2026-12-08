@@ -2,11 +2,15 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/dal";
 import { TYPE_NAMES } from "@/lib/klimov";
-import { formatDateTime } from "@/lib/format";
-import { cardCls } from "@/components/ui";
+import { formatDateTime, formatShortDate } from "@/lib/format";
+import { cardCls, Field, inputCls } from "@/components/ui";
+import { ActionForm } from "@/components/action-form";
 import { ScheduleView, type ScheduleRow } from "@/components/schedule-view";
 import { CabinetTabs, type CabinetTab } from "@/components/cabinet-tabs";
 import { moscowToday } from "@/lib/schedule";
+import { average, formatAverage } from "@/lib/grades";
+import { REQUEST_STATUS_BADGE, REQUEST_STATUS_LABELS, REQUEST_TYPES } from "@/lib/request-types";
+import { createDocumentRequest } from "./requests/actions";
 import { logout } from "../logout-action";
 
 export const metadata = { title: "Личный кабинет" };
@@ -15,7 +19,7 @@ export default async function CabinetPage({ searchParams }: PageProps<"/cabinet"
   const user = await requireUser(["student"]);
   const sp = await searchParams;
   const view = { day: typeof sp.day === "string" ? sp.day : undefined, week: typeof sp.week === "string" ? sp.week : undefined };
-  const tab: CabinetTab = sp.tab === "testing" ? "testing" : "schedule"; // без параметра — вкладка расписания
+  const tab: CabinetTab = sp.tab === "diary" || sp.tab === "testing" || sp.tab === "requests" ? sp.tab : "schedule"; // без параметра — вкладка расписания
   const today = moscowToday();
   const [studentClass, results] = await Promise.all([
     prisma.studentClass.findUnique({ where: { studentId: user.id }, include: { class: true } }),
@@ -27,6 +31,30 @@ export default async function CabinetPage({ searchParams }: PageProps<"/cabinet"
   ]);
   const last = results[0];
   const dominantNames = (r: (typeof results)[number]) => r.dominant.map((d) => TYPE_NAMES[d.type.code]).join("; ");
+
+  const [diaryGrades, requests] = await Promise.all([
+    tab === "diary"
+      ? prisma.grade.findMany({
+          where: { studentId: user.id },
+          include: { scheduleEntry: { select: { subject: true } } },
+          orderBy: [{ date: "desc" }, { id: "desc" }],
+        })
+      : Promise.resolve([]),
+    tab === "requests"
+      ? prisma.documentRequest.findMany({ where: { studentId: user.id }, orderBy: { createdAt: "desc" } })
+      : Promise.resolve([]),
+  ]);
+
+  // Дневник: оценки, сгруппированные по предметам (внутри — от новых к старым).
+  const diaryBySubject = new Map<string, { values: number[]; items: { id: number; date: Date; value: number }[] }>();
+  for (const g of diaryGrades) {
+    const subject = g.scheduleEntry.subject;
+    const row = diaryBySubject.get(subject) ?? { values: [], items: [] };
+    row.values.push(g.value);
+    row.items.push(g);
+    diaryBySubject.set(subject, row);
+  }
+  const diarySubjects = [...diaryBySubject].sort((a, b) => a[0].localeCompare(b[0], "ru"));
 
   let scheduleRows: ScheduleRow[] | null = null; // null — не удалось получить данные (UC-01 A3)
   if (studentClass) {
@@ -60,7 +88,7 @@ export default async function CabinetPage({ searchParams }: PageProps<"/cabinet"
         <form action={logout}><button className="text-sm text-blue-700 hover:underline">Выйти</button></form>
       </div>
 
-      <CabinetTabs basePath="/cabinet" active={tab} />
+      <CabinetTabs basePath="/cabinet" active={tab} items={["schedule", "diary", "testing", "requests"]} />
 
       {tab === "schedule" && studentClass && (
         <section>
@@ -82,6 +110,38 @@ export default async function CabinetPage({ searchParams }: PageProps<"/cabinet"
               params={view}
               todayIso={today}
             />
+          )}
+        </section>
+      )}
+
+      {tab === "diary" && (
+        <section className="space-y-4">
+          {diaryGrades.length === 0 ? (
+            <div className={cardCls}>
+              <p className="text-gray-600">Оценок пока нет. Они появятся, когда учителя выставят их в журнале урока.</p>
+            </div>
+          ) : (
+            <>
+              <div className={cardCls}>
+                <p className="text-sm text-gray-500">Средний балл по всем предметам</p>
+                <p className="text-3xl font-bold text-blue-900">{formatAverage(average(diaryGrades.map((g) => g.value)))}</p>
+              </div>
+              {diarySubjects.map(([subject, row]) => (
+                <div key={subject} className={cardCls}>
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 className="text-lg font-semibold">{subject}</h2>
+                    <span className="text-sm text-gray-600">средний балл: <b>{formatAverage(average(row.values))}</b></span>
+                  </div>
+                  <ul className="flex flex-wrap gap-2">
+                    {row.items.map((g) => (
+                      <li key={g.id} className="rounded-lg bg-gray-50 px-2.5 py-1 text-sm">
+                        <span className="text-gray-500">{formatShortDate(g.date)}</span> · <b>{g.value}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </>
           )}
         </section>
       )}
@@ -120,6 +180,50 @@ export default async function CabinetPage({ searchParams }: PageProps<"/cabinet"
                       {dominantNames(r)}
                     </span>
                     <Link href={`/cabinet/results/${r.id}`} className="text-blue-700 hover:underline">Подробнее</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+
+      {tab === "requests" && (
+        <>
+          <section className={cardCls}>
+            <h2 className="text-lg font-semibold">Запросить документ</h2>
+            <p className="mt-1 mb-4 text-sm text-gray-600">
+              Например, справку об обучении в школе. Заявку обработает администратор, статус появится в списке ниже.
+            </p>
+            <ActionForm action={createDocumentRequest} submitLabel="Отправить заявку">
+              <Field label="Тип документа">
+                <select name="type" defaultValue={REQUEST_TYPES[0]} className={inputCls}>
+                  {REQUEST_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </Field>
+              <Field label="Комментарий" hint="Необязательно: уточните, для чего нужен документ">
+                <textarea name="comment" rows={3} className={inputCls} />
+              </Field>
+            </ActionForm>
+          </section>
+
+          <section className={cardCls}>
+            <h2 className="mb-2 text-lg font-semibold">Мои заявки</h2>
+            {requests.length === 0 ? (
+              <p className="text-sm text-gray-500">Заявок пока нет.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {requests.map((r) => (
+                  <li key={r.id} className="py-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <b>{r.type}</b>
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${REQUEST_STATUS_BADGE[r.status]}`}>
+                        {REQUEST_STATUS_LABELS[r.status]}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-gray-500">Отправлена {formatDateTime(r.createdAt)}</p>
+                    {r.comment && <p className="mt-1 text-gray-600">Комментарий: {r.comment}</p>}
+                    {r.adminComment && <p className="mt-1 rounded bg-blue-50 px-2 py-1 text-blue-900">Ответ школы: {r.adminComment}</p>}
                   </li>
                 ))}
               </ul>

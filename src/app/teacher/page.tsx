@@ -65,7 +65,8 @@ export default async function TeacherHome({ searchParams }: PageProps<"/teacher"
 
       {user.role === "teacher" && tab === "schedule" && (
         <section className="mb-6">
-          <h2 className="mb-3 text-lg font-semibold">Расписание на неделю</h2>
+          <h2 className="mb-1 text-lg font-semibold">Расписание на неделю</h2>
+          <p className="mb-3 text-sm text-gray-500">Нажмите на название урока, чтобы открыть список класса и выставить оценки.</p>
           {scheduleRows === null && (
             <div className={cardCls}>
               <p className="text-gray-600">Не удалось получить расписание. Попробуйте ещё раз позже.</p>
@@ -85,6 +86,7 @@ export default async function TeacherHome({ searchParams }: PageProps<"/teacher"
               showClass
               params={view}
               todayIso={today}
+              lessonHref={(row, dateIso) => `/teacher/lessons/${row.id}?date=${dateIso}`}
             />
           )}
         </section>

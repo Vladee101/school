@@ -1,31 +1,35 @@
 import Link from "next/link";
 
-/** Ключи вкладок кабинета: расписание (по умолчанию) и тестирование. */
-export type CabinetTab = "schedule" | "testing";
+/** Ключи вкладок кабинета. У ученика: расписание (по умолчанию), дневник, тестирование, справки. */
+export type CabinetTab = "schedule" | "diary" | "testing" | "requests";
 
 const TABS: { key: CabinetTab; label: string }[] = [
   { key: "schedule", label: "Расписание" },
+  { key: "diary", label: "Дневник" },
   { key: "testing", label: "Тестирование" },
+  { key: "requests", label: "Справки" },
 ];
 
 /**
- * Вкладки «Расписание» / «Тестирование» в личном кабинете ученика и на панели учителя.
- * Без клиентского JS — ссылки с URL-параметром tab, как вкладки дней в ScheduleView (ADR-0010):
- * без параметра открыта вкладка расписания, «tab=testing» — тестирование. Активная вкладка
- * выделена рамкой.
+ * Вкладки кабинета ученика и панели учителя (ADR-0011). Без клиентского JS — ссылки
+ * с URL-параметром tab: без параметра открыта вкладка расписания. Набор вкладок задаёт
+ * страница через items (у учителя — расписание и тестирование). Активная вкладка выделена рамкой.
  */
 export function CabinetTabs({
   basePath,
   active,
+  items = ["schedule", "testing"],
   className = "",
 }: {
   basePath: string;
   active: CabinetTab;
+  items?: CabinetTab[];
   className?: string;
 }) {
+  const tabs = TABS.filter((t) => items.includes(t.key));
   return (
-    <nav className={`flex gap-2 ${className}`} aria-label="Вкладки кабинета">
-      {TABS.map((t) => {
+    <nav className={`flex flex-wrap gap-2 ${className}`} aria-label="Вкладки кабинета">
+      {tabs.map((t) => {
         const isActive = t.key === active;
         return (
           <Link

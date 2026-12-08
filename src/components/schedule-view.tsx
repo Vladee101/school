@@ -41,6 +41,8 @@ type Props = {
   subtitle?: string;
   showTeacher?: boolean;
   showClass?: boolean;
+  /** Ссылка на страницу урока (журнал): если задана, предмет становится ссылкой. dateIso — дата показываемого дня. */
+  lessonHref?: (row: ScheduleRow, dateIso: string) => string;
 };
 
 const CalendarIcon = () => (
@@ -66,6 +68,7 @@ export function ScheduleView({
   subtitle,
   showTeacher = true,
   showClass = false,
+  lessonHref,
 }: Props) {
   const byDay = groupByDay(rows);
   const lessonsOfDay = (d: number) => byDay.find(([day]) => day === d)?.[1] ?? [];
@@ -160,13 +163,20 @@ export function ScheduleView({
               const teacher = showTeacher ? (l.teacherLabel ?? l.teacherName) : null;
               const middle = showClass && l.classLabel ? `Класс: ${l.classLabel}` : teacher;
               const metaMobile = [middle, l.room ? `Каб. ${l.room}` : null].filter(Boolean).join(" · ");
+              const subject = lessonHref ? (
+                <Link href={lessonHref(l, days[l.dayOfWeek - 1])} className="text-blue-800 hover:underline">
+                  {l.subject}
+                </Link>
+              ) : (
+                l.subject
+              );
               return (
                 <li key={l.id} className="py-3 sm:grid sm:grid-cols-[5.5rem_1fr_10rem_5rem] sm:items-center sm:gap-4">
                   <div className="flex items-center gap-2">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-50 text-sm font-semibold text-blue-700">{l.lessonNumber}</span>
                     <span className="text-sm tabular-nums text-gray-500">{lessonTime(l.lessonNumber)}</span>
                   </div>
-                  <div className="font-semibold">{l.subject}</div>
+                  <div className="font-semibold">{subject}</div>
                   <div className="hidden text-sm text-gray-500 sm:block">{middle}</div>
                   <div className="hidden text-sm text-gray-500 sm:block sm:text-right">{l.room ? `Каб. ${l.room}` : ""}</div>
                   <div className="mt-1 text-sm text-gray-500 sm:hidden">{metaMobile}</div>

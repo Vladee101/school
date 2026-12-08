@@ -1,11 +1,12 @@
-import { SCHOOL } from "@/lib/school";
+import { getSchoolInfo } from "@/lib/public-data";
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const school = await getSchoolInfo();
   return (
     <footer className="mt-12 bg-gray-900 px-4 py-8 text-center text-sm text-gray-300">
-      <p>{SCHOOL.name}</p>
+      <p>{school.name}</p>
       <p>
-        {SCHOOL.address} · {SCHOOL.phone}
+        {school.address} · {school.phone}
       </p>
     </footer>
   );

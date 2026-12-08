@@ -45,6 +45,9 @@ model User {
   taughtLessons  ScheduleEntry[] @relation("LessonTeacher")
   studentClass   StudentClass?
   results        TestResult[]
+  grades         Grade[]            @relation("StudentGrades")
+  taughtGrades   Grade[]            @relation("TeacherGrades")
+  documentRequests DocumentRequest[]
 
   @@map("users")
 }
@@ -223,6 +226,7 @@ model ScheduleEntry {
   teacherId    Int?        @map("teacher_id")
   teacher      User?       @relation("LessonTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
   room         String?
+  grades       Grade[]
 
   @@index([classId, academicYear])
   @@index([teacherId])
@@ -237,4 +241,64 @@ model LoginAttempt {
 
   @@index([key, createdAt])
   @@map("login_attempts")
+}
+
+// Данные школы для публичных страниц. Одна строка (id = 1), редактируется администратором.
+model SchoolInfo {
+  id          Int      @id @default(1)
+  name        String
+  shortName   String   @map("short_name")
+  address     String
+  phone       String
+  email       String
+  hours       String
+  description String
+  director    String?
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("school_info")
+}
+
+// Оценка ученика за конкретное занятие (урок расписания + дата). Значение 2..5 (CHECK в миграции).
+// Не более одной оценки по уроку в день (уникальный индекс) — повторное сохранение перезаписывает.
+model Grade {
+  id              Int           @id @default(autoincrement())
+  studentId       Int           @map("student_id")
+  student         User          @relation("StudentGrades", fields: [studentId], references: [id], onDelete: Cascade)
+  scheduleEntryId Int           @map("schedule_entry_id")
+  scheduleEntry   ScheduleEntry @relation(fields: [scheduleEntryId], references: [id], onDelete: Cascade)
+  teacherId       Int?          @map("teacher_id") // кто выставил; null — учётная запись удалена
+  teacher         User?         @relation("TeacherGrades", fields: [teacherId], references: [id], onDelete: SetNull)
+  value           Int
+  date            DateTime      @db.Date
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  @@unique([studentId, scheduleEntryId, date])
+  @@index([scheduleEntryId, date])
+  @@map("grades")
+}
+
+enum RequestStatus {
+  new
+  in_progress
+  ready
+  rejected
+}
+
+// Запрос документа от ученика (справка об обучении и т.п.), обрабатывается администратором.
+model DocumentRequest {
+  id           Int           @id @default(autoincrement())
+  studentId    Int           @map("student_id")
+  student      User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  type         String // из справочника REQUEST_TYPES (src/lib/request-types.ts)
+  comment      String?
+  status       RequestStatus @default(new)
+  adminComment String?       @map("admin_comment")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@index([studentId, createdAt])
+  @@map("document_requests")
 }

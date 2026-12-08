@@ -48,6 +48,9 @@ export default async function TeacherClassPage({ params, searchParams }: PagePro
       <div>
         <Link href="/teacher" className="text-sm text-blue-700 hover:underline">← Классы</Link>
         <h1 className="mt-2 text-2xl font-bold">Класс {cls.name}, {cls.academicYear}</h1>
+        <Link href={`/teacher/classes/${cls.id}/analytics`} className="mt-1 inline-block text-sm text-blue-700 hover:underline">
+          Успеваемость класса →
+        </Link>
       </div>
 
       <section className={cardCls}>
