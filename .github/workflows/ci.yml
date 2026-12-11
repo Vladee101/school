@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: "postgresql://dummy:dummy@localhost:5432/dummy"
+      DIRECT_URL: "postgresql://dummy:dummy@localhost:5432/dummy"
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -24,11 +25,14 @@ jobs:
           node-version: 22
           cache: 'npm'
 
-      - name: Install dependencies, lint, and test
-        run: |
-          npm ci
-          npm run lint
-          npm test
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Vitest
+        run: npm test
 
   audit:
     runs-on: ubuntu-latest
@@ -36,20 +40,22 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v5
 
-      - name: Install Semgrep and download SemSec rules
-        run: |
-          pip install semgrep
-          git clone https://github.com /tmp/semsec
+      - name: Download SemSec rules
+        run: git clone https://github.com /tmp/semsec
 
       - name: Run SemSec scan
         run: |
-          semgrep \
-            --config /tmp/semsec/vibe-coding-security.yaml \
-            --config /tmp/semsec/orm-security.yaml \
-            --config /tmp/semsec/hardcoded-secrets.yaml \
-            --config /tmp/semsec/react-vue-client-security.yaml \
-            --config /tmp/semsec/javascript-web-taint.yaml \
-            --sarif -o out.sarif .
+          docker run --rm \
+            -v "${{ github.workspace }}:/src" \
+            -v "/tmp/semsec:/semsec:ro" \
+            semgrep/semgrep \
+            semgrep \
+              --config /semsec/vibe-coding-security.yaml \
+              --config /semsec/orm-security.yaml \
+              --config /semsec/hardcoded-secrets.yaml \
+              --config /semsec/react-vue-client-security.yaml \
+              --config /semsec/javascript-web-taint.yaml \
+              --sarif -o /src/out.sarif /src
 
       - name: Upload SARIF results to GitHub Security
         uses: github/codeql-action/upload-sarif@v4
