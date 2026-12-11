@@ -1,0 +1,6 @@
+name: School CI
+on: [push, pull_request]
+permissions: { contents: read, security-events: write }
+jobs:
+  check: { runs-on: ubuntu-latest, steps: [uses: actions/checkout@v4, uses: actions/setup-node@v4, run: npm ci && npm run lint && npm test] }
+  audit: { runs-on: ubuntu-latest, steps: [uses: actions/checkout@v4, run: "pip install semgrep && git clone https://github.com /tmp/s && semgrep --config /tmp/s/vibe-coding-security.yaml --config /tmp/s/orm-security.yaml --config /tmp/s/hardcoded-secrets.yaml --config /tmp/s/react-vue-client-security.yaml --config /tmp/s/javascript-web-taint.yaml --sarif -o out.sarif .", uses: github/codeql-action/upload-sarif@v3, with: { sarif_file: out.sarif }] }
